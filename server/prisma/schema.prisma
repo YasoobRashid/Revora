@@ -1,0 +1,207 @@
+// Revora Production Prisma Schema
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum Role {
+  CUSTOMER
+  RENTER
+  OWNER
+  STAFF
+  ADMIN
+}
+
+enum VerificationStatus {
+  UNVERIFIED
+  PENDING
+  VERIFIED
+  REJECTED
+}
+
+enum BikeStatus {
+  AVAILABLE
+  RENTED
+  MAINTENANCE
+  RESERVED
+}
+
+enum BookingStatus {
+  PENDING
+  CONFIRMED
+  ACTIVE
+  COMPLETED
+  CANCELLED
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  FAILED
+  REFUNDED
+}
+
+model User {
+  id                 String             @id @default(uuid())
+  username           String
+  email              String             @unique
+  password           String
+  role               Role               @default(RENTER)
+  phone              String?
+  isVerified         Boolean            @default(false)
+  verificationStatus VerificationStatus @default(UNVERIFIED)
+  licenseImage       String?
+
+  // Relations
+  ownedBikes         Bike[]             @relation("BikeOwner")
+  bookings           Booking[]          @relation("RenterBookings")
+  sentMessages       ChatMessage[]      @relation("SentMessages")
+  receivedMessages   ChatMessage[]      @relation("ReceivedMessages")
+  payments           Payment[]
+  auditLogs          AuditLog[]
+
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+
+  @@index([email])
+  @@index([role])
+}
+
+model Branch {
+  id        String   @id @default(uuid())
+  name      String
+  city      String
+  address   String
+  isActive  Boolean  @default(true)
+  bikes     Bike[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Bike {
+  id                 String             @id @default(uuid())
+  name               String
+  bikeNumber         String             @unique
+  pricePerHour       Decimal            @db.Decimal(10, 2)
+  status             BikeStatus         @default(AVAILABLE)
+  available          Boolean            @default(true)
+  isVerified         Boolean            @default(false)
+  verificationStatus VerificationStatus @default(UNVERIFIED)
+  ownershipDocument  String?
+
+  ownerId            String
+  owner              User               @relation("BikeOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+
+  branchId           String?
+  branch             Branch?            @relation(fields: [branchId], references: [id], onDelete: SetNull)
+
+  // Current active rental (for backward-compatibility with quick rental flow)
+  currentRentedById  String?
+
+  bookings           Booking[]
+  chatMessages       ChatMessage[]
+  maintenanceLogs    MaintenanceLog[]
+
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+
+  @@index([ownerId])
+  @@index([branchId])
+  @@index([status])
+  @@index([available])
+}
+
+model Booking {
+  id           String        @id @default(uuid())
+  bookingCode  String        @unique @default(cuid())
+  startTime    DateTime
+  endTime      DateTime
+  actualReturn DateTime?
+  totalPrice   Decimal       @db.Decimal(10, 2)
+  status       BookingStatus @default(PENDING)
+
+  userId       String
+  user         User          @relation("RenterBookings", fields: [userId], references: [id], onDelete: Cascade)
+
+  bikeId       String
+  bike         Bike          @relation(fields: [bikeId], references: [id], onDelete: Restrict)
+
+  payment      Payment?
+
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  @@index([userId])
+  @@index([bikeId])
+  @@index([status])
+}
+
+model Payment {
+  id                String        @id @default(uuid())
+  amount            Decimal       @db.Decimal(10, 2)
+  currency          String        @default("INR")
+  status            PaymentStatus @default(PENDING)
+  razorpayOrderId   String?       @unique
+  razorpayPaymentId String?       @unique
+  razorpaySignature String?
+
+  bookingId         String        @unique
+  booking           Booking       @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+
+  userId            String
+  user              User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+
+  @@index([razorpayOrderId])
+}
+
+model ChatMessage {
+  id         String   @id @default(uuid())
+  message    String
+  system     Boolean  @default(false)
+
+  bikeId     String
+  bike       Bike     @relation(fields: [bikeId], references: [id], onDelete: Cascade)
+
+  senderId   String?
+  sender     User?    @relation("SentMessages", fields: [senderId], references: [id], onDelete: SetNull)
+
+  receiverId String?
+  receiver   User?    @relation("ReceivedMessages", fields: [receiverId], references: [id], onDelete: SetNull)
+
+  createdAt  DateTime @default(now())
+
+  @@index([bikeId])
+  @@index([senderId])
+}
+
+model MaintenanceLog {
+  id          String   @id @default(uuid())
+  bikeId      String
+  bike        Bike     @relation(fields: [bikeId], references: [id], onDelete: Cascade)
+  description String
+  cost        Decimal? @db.Decimal(10, 2)
+  performedAt DateTime @default(now())
+  createdAt   DateTime @default(now())
+
+  @@index([bikeId])
+}
+
+model AuditLog {
+  id        String   @id @default(uuid())
+  action    String
+  details   Json?
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  createdAt DateTime @default(now())
+
+  @@index([action])
+  @@index([userId])
+}

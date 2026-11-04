@@ -1,0 +1,50 @@
+# Environment variables (CRITICAL: Never commit .env files)
+.env
+.env.*
+!.env.example
+
+# Dependencies
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Production Build outputs
+dist/
+build/
+out/
+.next/
+
+# User uploads and uploaded documents
+uploads/
+server/uploads/
+*.pdf
+*.jpg
+*.jpeg
+*.png
+
+# Temporary, scratch & OS files
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+*.tmp
+*.log
+
+# Editor & AI Tool directories
+.vscode/
+.idea/
+.claude/
+.cursor/
+.devin/
+.agents/
+*.swp
+*.swo
+
+# Test & coverage artifacts
+coverage/
+.nyc_output/
