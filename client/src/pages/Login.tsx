@@ -30,7 +30,12 @@ export default function Login(): React.JSX.Element {
                 setIsLogin(true);
             }
         } catch (err: any) {
-            setError(err.response?.data?.error || 'An error occurred');
+            const data = err.response?.data;
+            if (Array.isArray(data?.details) && data.details.length > 0) {
+                setError(data.details.map((d: { message: string }) => d.message).join(' • '));
+            } else {
+                setError(data?.error || 'An error occurred');
+            }
         } finally {
             setLoading(false);
         }
@@ -125,7 +130,8 @@ export default function Login(): React.JSX.Element {
                                 <Form.Label>Password</Form.Label>
                                 <Form.Control 
                                     type="password" 
-                                    placeholder="••••••••" 
+                                    placeholder={isLogin ? '••••••••' : 'At least 6 characters'} 
+                                    minLength={isLogin ? 1 : 6}
                                     value={formData.password}
                                     onChange={e => setFormData({...formData, password: e.target.value})} 
                                     required 
