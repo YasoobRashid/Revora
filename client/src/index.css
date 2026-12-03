@@ -271,3 +271,33 @@ body {
 ::-webkit-scrollbar-thumb:hover {
   background: rgba(16, 185, 129, 0.4);
 }
+
+/* Dark Modals */
+.modal-content {
+  background-color: #12151c !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  border-radius: 16px !important;
+  color: var(--text-primary) !important;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.75);
+}
+
+.modal-header, .modal-footer {
+  border-color: rgba(255, 255, 255, 0.08) !important;
+}
+
+.btn-close {
+  filter: invert(1) grayscale(100%) brightness(200%);
+}
+
+/* Badges for Danger / Info replacement */
+.badge.bg-danger {
+  background: rgba(244, 63, 94, 0.18) !important;
+  color: #fb7185 !important;
+  border: 1px solid rgba(244, 63, 94, 0.35);
+}
+
+/* Color-scheme for datetime inputs */
+input[type="datetime-local"] {
+  color-scheme: dark;
+}
+

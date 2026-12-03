@@ -5,17 +5,18 @@ import { AuthProvider, AuthContext } from './context/AuthContext.js';
 import Login from './pages/Login.js';
 import OwnerDashboard from './pages/OwnerDashboard.js';
 import RenterDashboard from './pages/RenterDashboard.js';
+import Profile from './pages/Profile.js';
 
 interface ProtectedRouteProps {
   children: ReactNode;
-  allowedRole?: string;
+  allowedRoles?: string[];
 }
 
-const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children, allowedRole }) => {
+const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children, allowedRoles }) => {
     const { user, loading } = useContext(AuthContext);
     if (loading) return <div className="p-5 text-center text-white">Loading Revora platform...</div>;
     if (!user) return <Navigate to="/" />;
-    if (allowedRole && user.role !== allowedRole) return <Navigate to="/" />;
+    if (allowedRoles && !allowedRoles.includes(user.role)) return <Navigate to="/" />;
     return <>{children}</>;
 };
 
@@ -26,14 +27,20 @@ export default function App(): React.JSX.Element {
                 <Route path="/" element={<Login />} />
                 
                 <Route path="/owner" element={
-                    <ProtectedRoute allowedRole="owner">
+                    <ProtectedRoute allowedRoles={['owner', 'admin', 'staff']}>
                         <OwnerDashboard />
                     </ProtectedRoute>
                 } />
                 
                 <Route path="/renter" element={
-                    <ProtectedRoute allowedRole="renter">
+                    <ProtectedRoute allowedRoles={['renter', 'customer', 'admin']}>
                         <RenterDashboard />
+                    </ProtectedRoute>
+                } />
+
+                <Route path="/profile" element={
+                    <ProtectedRoute>
+                        <Profile />
                     </ProtectedRoute>
                 } />
             </Routes>

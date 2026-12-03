@@ -8,6 +8,7 @@ export default function Login(): React.JSX.Element {
     const [isLogin, setIsLogin] = useState<boolean>(true);
     const [formData, setFormData] = useState({ email: '', password: '', username: '', role: 'renter' });
     const [error, setError] = useState<string>('');
+    const [successMsg, setSuccessMsg] = useState<string>('');
     const [loading, setLoading] = useState<boolean>(false);
     const { login, API_URL } = useContext(AuthContext);
     const navigate = useNavigate();
@@ -15,6 +16,7 @@ export default function Login(): React.JSX.Element {
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         setError('');
+        setSuccessMsg('');
         setLoading(true);
         try {
             const endpoint = isLogin ? '/auth/login' : '/auth/signup';
@@ -24,11 +26,11 @@ export default function Login(): React.JSX.Element {
                 login(res.data.token);
                 res.data.role === 'owner' ? navigate('/owner') : navigate('/renter');
             } else {
-                alert("Account created successfully! Please sign in.");
+                setSuccessMsg('Account created successfully! Please sign in.');
                 setIsLogin(true);
             }
         } catch (err: any) {
-            setError(err.response?.data?.error || "An error occurred");
+            setError(err.response?.data?.error || 'An error occurred');
         } finally {
             setLoading(false);
         }
@@ -74,13 +76,14 @@ export default function Login(): React.JSX.Element {
                                     padding: '0.45rem',
                                     fontSize: '0.85rem'
                                 }}
-                                onClick={() => { setIsLogin(false); setError(''); }}
+                                onClick={() => { setIsLogin(false); setError(''); setSuccessMsg(''); }}
                             >
                                 Create Account
                             </button>
                         </div>
 
                         {error && <Alert variant="danger">{error}</Alert>}
+                        {successMsg && <Alert variant="success">{successMsg}</Alert>}
                         
                         <Form onSubmit={handleSubmit}>
                             {!isLogin && (
@@ -101,8 +104,9 @@ export default function Login(): React.JSX.Element {
                                             value={formData.role}
                                             onChange={e => setFormData({...formData, role: e.target.value})}
                                         >
-                                            <option value="renter">Renter (Rent available bikes)</option>
-                                            <option value="owner">Owner (List & manage bikes)</option>
+                                            <option value="renter">Renter (Search & book bikes)</option>
+                                            <option value="customer">Customer (Browse & rent)</option>
+                                            <option value="owner">Owner (List bikes & manage branches)</option>
                                         </Form.Select>
                                     </Form.Group>
                                 </>
