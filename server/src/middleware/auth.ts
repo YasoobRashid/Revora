@@ -7,7 +7,7 @@ const JWT_SECRET = process.env.JWT_SECRET || 'revora_jwt_secret_dev';
 
 export function authenticate(
   req: AuthenticatedRequest,
-  res: Response,
+  _res: Response,
   next: NextFunction
 ): void {
   try {
@@ -26,8 +26,29 @@ export function authenticate(
   }
 }
 
+export function optionalAuthenticate(
+  req: AuthenticatedRequest,
+  _res: Response,
+  next: NextFunction
+): void {
+  const authHeader = req.headers.authorization || '';
+  const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7) : null;
+
+  if (!token) {
+    return next();
+  }
+
+  try {
+    const decoded = jwt.verify(token, JWT_SECRET) as AuthUserPayload;
+    req.user = decoded;
+  } catch {
+    // Treat invalid optional token as anonymous
+  }
+  next();
+}
+
 export function authorizeRoles(...allowedRoles: string[]) {
-  return (req: AuthenticatedRequest, res: Response, next: NextFunction): void => {
+  return (req: AuthenticatedRequest, _res: Response, next: NextFunction): void => {
     if (!req.user) {
       return next(new AppError('Unauthorized', 401));
     }

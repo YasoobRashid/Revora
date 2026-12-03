@@ -10,6 +10,9 @@ import prisma from './config/prisma.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import authRoutes from './routes/authRoutes.js';
 import bikeRoutes from './routes/bikeRoutes.js';
+import branchRoutes from './routes/branchRoutes.js';
+import bookingRoutes from './routes/bookingRoutes.js';
+import chatRoutes from './routes/chatRoutes.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -23,6 +26,7 @@ const server = http.createServer(app);
 app.use(cors());
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
+app.use('/uploads', express.static(path.resolve(__dirname, '../uploads')));
 
 // WebSocket Server
 const wss = new WebSocketServer({ server });
@@ -35,7 +39,7 @@ function joinRoom(socket: WebSocket & { roomId?: string }, bikeId: string) {
   console.log(`[WS] User joined ride channel: ${bikeId}`);
 }
 
-function broadcastToRoom(roomId: string, data: any) {
+function broadcastToRoom(roomId: string, data: unknown) {
   if (!rooms[roomId]) return;
   rooms[roomId].forEach((client) => {
     if (client.readyState === WebSocket.OPEN) {
@@ -88,16 +92,24 @@ wss.on('connection', (socket: WebSocket & { roomId?: string }) => {
 // API Routes
 app.use('/api/auth', authRoutes);
 app.use('/api/bikes', bikeRoutes);
+app.use('/api/branches', branchRoutes);
+app.use('/api/bookings', bookingRoutes);
+app.use('/api/chat', chatRoutes);
 
 // Health check endpoint
 app.get('/api/health', async (_, res) => {
   try {
-    const userCount = await prisma.user.count();
+    const [userCount, bikeCount, branchCount, bookingCount] = await Promise.all([
+      prisma.user.count(),
+      prisma.bike.count(),
+      prisma.branch.count(),
+      prisma.booking.count(),
+    ]);
     res.json({
       status: 'healthy',
       runtime: 'TypeScript (tsx)',
       database: 'PostgreSQL (Supabase via Prisma)',
-      userCount,
+      counts: { users: userCount, bikes: bikeCount, branches: branchCount, bookings: bookingCount },
       timestamp: new Date().toISOString(),
     });
   } catch (err: any) {
@@ -105,14 +117,53 @@ app.get('/api/health', async (_, res) => {
   }
 });
 
+// 404 for unknown API routes
+app.use('/api', (_req, res) => {
+  res.status(404).json({ error: 'API route not found' });
+});
+
 // Centralized error handling
 app.use(errorHandler);
+
+// Seed default branches if none exist yet
+async function ensureDefaultBranches() {
+  const count = await prisma.branch.count();
+  if (count === 0) {
+    await prisma.branch.createMany({
+      data: [
+        {
+          name: 'Revora Central Hub',
+          city: 'Bengaluru',
+          address: '100 Feet Road, Indiranagar',
+          phone: '+91-80-4000-1001',
+          openingHours: '06:00 - 23:00',
+        },
+        {
+          name: 'Revora Tech Park Station',
+          city: 'Bengaluru',
+          address: 'Outer Ring Road, Bellandur',
+          phone: '+91-80-4000-1002',
+          openingHours: '07:00 - 22:00',
+        },
+        {
+          name: 'Revora Marine Drive Hub',
+          city: 'Mumbai',
+          address: 'Nariman Point Promenade',
+          phone: '+91-22-4000-2001',
+          openingHours: '06:30 - 22:30',
+        },
+      ],
+    });
+    console.log('[SEED] Created 3 default branches');
+  }
+}
 
 // Bootstrap Server
 async function startServer() {
   try {
     await prisma.$connect();
     console.log('[DB] PostgreSQL (Supabase) connected via Prisma');
+    await ensureDefaultBranches();
 
     server.listen(PORT, () => {
       console.log(`[HTTP] Revora TypeScript server running at http://localhost:${PORT}`);

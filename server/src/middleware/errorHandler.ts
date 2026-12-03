@@ -23,9 +23,10 @@ export function errorHandler(
   console.error('[Error Handler]', err);
 
   if (err instanceof ZodError) {
+    const details = err.issues.map((i) => ({ field: i.path.join('.'), message: i.message }));
     return res.status(400).json({
-      error: 'Validation failed',
-      details: err.issues.map((i) => ({ field: i.path.join('.'), message: i.message })),
+      error: details.map((d) => d.message).join(' • ') || 'Validation failed',
+      details,
     });
   }
 

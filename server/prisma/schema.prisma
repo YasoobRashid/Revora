@@ -31,6 +31,15 @@ enum BikeStatus {
   RESERVED
 }
 
+enum BikeCategory {
+  COMMUTER
+  SPORTS
+  CRUISER
+  ELECTRIC
+  SCOOTER
+  MOUNTAIN
+}
+
 enum BookingStatus {
   PENDING
   CONFIRMED
@@ -52,13 +61,18 @@ model User {
   email              String             @unique
   password           String
   role               Role               @default(RENTER)
+  fullName           String?
   phone              String?
+  address            String?
+  licenseNumber      String?
+  emergencyContact   String?
   isVerified         Boolean            @default(false)
   verificationStatus VerificationStatus @default(UNVERIFIED)
   licenseImage       String?
 
   // Relations
   ownedBikes         Bike[]             @relation("BikeOwner")
+  managedBranches    Branch[]           @relation("BranchManager")
   bookings           Booking[]          @relation("RenterBookings")
   sentMessages       ChatMessage[]      @relation("SentMessages")
   receivedMessages   ChatMessage[]      @relation("ReceivedMessages")
@@ -73,21 +87,36 @@ model User {
 }
 
 model Branch {
-  id        String   @id @default(uuid())
-  name      String
-  city      String
-  address   String
-  isActive  Boolean  @default(true)
-  bikes     Bike[]
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id           String   @id @default(uuid())
+  name         String
+  city         String
+  address      String
+  phone        String?
+  openingHours String?  @default("07:00 - 22:00")
+  isActive     Boolean  @default(true)
+
+  managerId    String?
+  manager      User?    @relation("BranchManager", fields: [managerId], references: [id], onDelete: SetNull)
+
+  bikes        Bike[]
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([city])
+  @@index([isActive])
 }
 
 model Bike {
   id                 String             @id @default(uuid())
   name               String
+  brand              String?
+  category           BikeCategory       @default(COMMUTER)
+  modelYear          Int?
+  description        String?
+  imageUrl           String?
   bikeNumber         String             @unique
   pricePerHour       Decimal            @db.Decimal(10, 2)
+  pricePerDay        Decimal?           @db.Decimal(10, 2)
   status             BikeStatus         @default(AVAILABLE)
   available          Boolean            @default(true)
   isVerified         Boolean            @default(false)
@@ -100,7 +129,7 @@ model Bike {
   branchId           String?
   branch             Branch?            @relation(fields: [branchId], references: [id], onDelete: SetNull)
 
-  // Current active rental (for backward-compatibility with quick rental flow)
+  // Current active rental (for quick rental compatibility)
   currentRentedById  String?
 
   bookings           Booking[]
@@ -113,32 +142,39 @@ model Bike {
   @@index([ownerId])
   @@index([branchId])
   @@index([status])
+  @@index([category])
   @@index([available])
 }
 
 model Booking {
-  id           String        @id @default(uuid())
-  bookingCode  String        @unique @default(cuid())
-  startTime    DateTime
-  endTime      DateTime
-  actualReturn DateTime?
-  totalPrice   Decimal       @db.Decimal(10, 2)
-  status       BookingStatus @default(PENDING)
+  id                 String        @id @default(uuid())
+  bookingCode        String        @unique @default(cuid())
+  startTime          DateTime
+  endTime            DateTime
+  actualReturn       DateTime?
+  totalPrice         Decimal       @db.Decimal(10, 2)
+  status             BookingStatus @default(PENDING)
+  notes              String?
+  cancellationReason String?
+  confirmedAt        DateTime?
+  startedAt          DateTime?
+  cancelledAt        DateTime?
 
-  userId       String
-  user         User          @relation("RenterBookings", fields: [userId], references: [id], onDelete: Cascade)
+  userId             String
+  user               User          @relation("RenterBookings", fields: [userId], references: [id], onDelete: Cascade)
 
-  bikeId       String
-  bike         Bike          @relation(fields: [bikeId], references: [id], onDelete: Restrict)
+  bikeId             String
+  bike               Bike          @relation(fields: [bikeId], references: [id], onDelete: Restrict)
 
-  payment      Payment?
+  payment            Payment?
 
-  createdAt    DateTime      @default(now())
-  updatedAt    DateTime      @updatedAt
+  createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
 
   @@index([userId])
   @@index([bikeId])
   @@index([status])
+  @@index([bikeId, status, startTime, endTime])
 }
 
 model Payment {
